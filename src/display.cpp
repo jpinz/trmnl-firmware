@@ -36,6 +36,7 @@ BBEPAPER bbep;
 
 #ifdef BOARD_AUTHOR_CLOCK_AC02A
 #include <SPI.h>
+#include <trmnl_log.h>
 // FastEPD's IT8951 helpers (FastEPD.inl); they have external linkage but no header declaration
 void it8951WaitForReady(FASTEPDSTATE *pState);
 void it8951WriteCmdCode(FASTEPDSTATE *pState, uint16_t cmd);
