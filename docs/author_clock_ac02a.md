@@ -29,15 +29,18 @@ Recovered from the stock firmware:
 - FastEPD's IT8951 scratch buffer would not fit next to the frame buffer in 2 MB of PSRAM, so
   `scripts/extra/patch_fastepd_it8951.py` shrinks it to one row for this env, and images are limited
   to 400 KB.
+- The panel is mounted upside down. With `-D FASTEPD_IT8951_ROTATE_180`, the same script makes each
+  full update turn the frame buffer around 180° just before sending it to the IT8951, and back after.
+  FastEPD's `setRotation()` can't be used for this: TRMNL's PNG and JPEG renderers write straight into
+  the frame buffer.
 
 ### Open questions
 
 - **IT8951 reset GPIO**: GPIO18 (push-pull output) or GPIO48 (open-drain, driven low at init). Neither
-  is driven by this firmware. If the IT8951 never reports ready, the log says so and the display is
-  disabled rather than reset.
+  is driven by this firmware, and the display comes up without it on the tested unit. If the IT8951
+  never reports ready, the log says so and the display is disabled rather than reset.
 - **Power-down order** in the stock firmware: reverse of power-up is assumed.
 - **Battery ADC**: one of GPIO4, GPIO5 or GPIO7 (ADC1, 12 dB attenuation).
-- **Panel orientation**: no mirroring is assumed.
 
 ## Install
 
