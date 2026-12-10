@@ -23,6 +23,8 @@ const TRMNL_DEVICE device_list[] =
   "sensoria_c5",  BB_PANEL_SENSORIA_C5, BB_PANEL_NONE,         7,     6,     0,     0xff, 0xff,   BATT_ADC,
   "lilygo_t5pro", BB_PANEL_EPDIY_V7,    BBEP_DISPLAY_ED047TC1, 39,    40,    0,     0xff, 0xff,   BATT_BQ27220,
   "reterminal_e1003", BB_PANEL_NONE,    BB_PANEL_NONE,         0xff,  0xff,  3,     1,    40,     BATT_ADC, // IT8951 init is in display_init()
+  // IT8951 init is in display_init(); battery ADC pin unknown (GPIO4, 5 or 7), so report a fake voltage
+  "author_ac02a", BB_PANEL_NONE,        BB_PANEL_NONE,         0xff,  0xff,  3,     0xff, 0xff,   BATT_NONE,
   NULL, 0, 0, 0, 0, 0, 0, 0, 0,
 }; // Parallel Eink device list
 // clang-format on

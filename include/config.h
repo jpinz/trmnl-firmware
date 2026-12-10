@@ -54,6 +54,9 @@
 #define DEFAULT_IMAGE_SIZE     48000
 #if defined(BOARD_TRMNL_FRAME)
 #define MAX_IMAGE_SIZE 5500000
+#elif defined(BOARD_AUTHOR_CLOCK_AC02A)
+// Only 2 MB of PSRAM, and the 1872x1404 4-bpp frame buffer takes 1.3 MB of it
+#define MAX_IMAGE_SIZE 400000
 #elif defined(BOARD_HAS_PSRAM)
 #define MAX_IMAGE_SIZE 750000 // Use PSRAM on the ESP32-S3/C5 (all X-class boards have PSRAM)
 #else
@@ -215,6 +218,34 @@ enum {
 #define EPD_EN_PIN   11
 #define EPD_BUSY_PIN 13
 #define EPD_VCC_EN   21
+#endif
+
+#if defined(BOARD_AUTHOR_CLOCK_AC02A)
+// Author Clock AC-02A (Large, board v1), recovered from the stock firmware.
+// IT8951 on SPI2 (mode 0, 10 MHz); CS is driven manually.
+#define EPD_SCK_PIN       36
+#define EPD_MOSI_PIN      35
+#define EPD_MISO_PIN      37
+#define EPD_CS_PIN        38
+#define EPD_BUSY_PIN      10 // IT8951 HRDY
+#define EPD_PWR_EN_PIN    45 // stock power-up: this high, wait 20 ms,
+#define EPD_ITE_EN_PIN    41 // then this high, wait 100 ms before talking to the IT8951
+#define EPD_SPI_HZ        10000000
+#define EPD_PANEL_WIDTH   1872
+#define EPD_PANEL_HEIGHT  1404
+// No EPD_RST_PIN on purpose: the IT8951 reset GPIO is unconfirmed (GPIO18 push-pull output or
+// GPIO48 open-drain, driven low by the stock firmware), so the firmware never touches either.
+// Don't define one until it's verified on the board.
+#ifndef AUTHOR_VCOM_MV
+#define AUTHOR_VCOM_MV    -1770 // per-panel calibration; the stock firmware stores 177 (-1.77 V)
+#endif
+// Crown: press is the TRMNL button (pull-up, active low, RTC GPIO so it can wake from deep sleep).
+// Rotation (PCNT quadrature on GPIO1/GPIO2) is not used yet.
+#define CROWN_PRESS_PIN   3
+#define CROWN_ENC_A_PIN   1
+#define CROWN_ENC_B_PIN   2
+// GPIO0 is the boot strap and the quote library lives on a separate external SPI flash;
+// TRMNL touches neither.
 #endif
 
 #define GPIO_PIN_SET                    1

@@ -34,6 +34,108 @@ BBEPAPER bbep;
 #include "driver/rtc_io.h"
 #include "esp_sleep.h"
 
+#ifdef BOARD_AUTHOR_CLOCK_AC02A
+#include <SPI.h>
+// FastEPD's IT8951 helpers (FastEPD.inl); they have external linkage but no header declaration
+void it8951WaitForReady(FASTEPDSTATE *pState);
+void it8951WriteCmdCode(FASTEPDSTATE *pState, uint16_t cmd);
+void it8951WriteData(FASTEPDSTATE *pState, uint16_t data);
+uint16_t it8951ReadData(FASTEPDSTATE *pState);
+void it8951WriteReg(FASTEPDSTATE *pState, uint16_t addr, uint16_t val);
+void it8951WriteVcom(FASTEPDSTATE *pState, uint16_t selector, uint16_t value);
+bool it8951ProbeController(FASTEPDSTATE *pState, const char *label, bool send_sys_run, int vcom_selector);
+
+// Reaches the panel state FastEPD keeps protected, without changing bbep's type
+struct AuthorClockEPDAccess : FASTEPD {
+  static FASTEPDSTATE *state(FASTEPD &epd) { return &(epd.*(&AuthorClockEPDAccess::_state)); }
+};
+
+static bool author_rails_on = false;
+
+// The stock power-up sequence. FastEPD's initIT8951() can't be used: it switches both enables
+// together and pulses a reset pin, and this board's reset GPIO is unconfirmed.
+static void author_power_up(void) {
+  if (author_rails_on) return; // never toggle rails that are already up
+  pinMode(EPD_PWR_EN_PIN, OUTPUT);
+  digitalWrite(EPD_PWR_EN_PIN, HIGH);
+  delay(20);
+  pinMode(EPD_ITE_EN_PIN, OUTPUT);
+  digitalWrite(EPD_ITE_EN_PIN, HIGH);
+  delay(100);
+  author_rails_on = true;
+}
+
+// Reverse of the power-up, instead of FastEPD dropping both enables at once
+static void author_power_down(void) {
+  digitalWrite(EPD_ITE_EN_PIN, LOW);
+  digitalWrite(EPD_PWR_EN_PIN, LOW);
+  author_rails_on = false;
+}
+
+static void author_io_deinit(void *pBBEP) {
+  it8951WriteCmdCode((FASTEPDSTATE *)pBBEP, IT8951_TCON_SLEEP);
+  author_power_down();
+}
+
+// Leaves the frame buffers in place for the renderers but turns every panel update into a no-op,
+// so a controller that never came ready gets no further SPI traffic
+static void author_display_unavailable(FASTEPDSTATE *pState) {
+  pState->iPanelType = BB_PANEL_VIRTUAL; // FastEPD's update functions return early for virtual panels
+  pState->pfnEinkPower = NULL;
+  pState->pfnIODeInit = NULL;
+  author_power_down();
+}
+
+static void author_display_init(void) {
+  FASTEPDSTATE *pState = AuthorClockEPDAccess::state(bbep);
+  if (bbep.currentBuffer()) return; // already set up on this wake
+
+  pinMode(EPD_CS_PIN, OUTPUT);
+  digitalWrite(EPD_CS_PIN, HIGH);
+  pinMode(EPD_BUSY_PIN, INPUT);
+  author_power_up(); // nothing goes over SPI before this completes
+  SPI.begin(EPD_SCK_PIN, EPD_MISO_PIN, EPD_MOSI_PIN, -1);
+  pState->u8CS = EPD_CS_PIN;
+  pState->u8Busy = EPD_BUSY_PIN;
+  pState->u8EN = EPD_PWR_EN_PIN;
+  pState->u8ITE_EN = EPD_ITE_EN_PIN;
+  pState->u8RST = 0xff; // only FastEPD's initIT8951() pulses reset, and this board never calls it
+  pState->spi_frequency = IT8951_SPI_PROBE_FREQUENCY;
+
+  it8951WaitForReady(pState); // gives up after 3 s
+  bool ready = digitalRead(EPD_BUSY_PIN) == HIGH;
+  if (ready) ready = it8951ProbeController(pState, "author", true, 0);
+  if (ready) {
+    const uint16_t vcom = (uint16_t)(-AUTHOR_VCOM_MV); // the IT8951 takes VCOM in mV, without the sign
+    it8951WriteVcom(pState, 0x0001, vcom);
+    it8951WriteCmdCode(pState, USDEF_I80_CMD_VCOM);
+    it8951WriteData(pState, 0x0000);
+    const uint16_t readback = it8951ReadData(pState);
+    Log_info("IT8951 VCOM set to -%u mV, reads back -%u mV", vcom, readback);
+    // Packed write mode and temperature, as FastEPD's initIT8951() does
+    it8951WriteReg(pState, IT8951_REG_I80CPCR, 0x0001);
+    it8951WriteCmdCode(pState, USDEF_I80_CMD_TEMP);
+    it8951WriteData(pState, 0x0001);
+    it8951WriteData(pState, 14);
+  }
+
+  pState->iPanelType = BB_PANEL_IT8951; // setPanelSize() sets up the IT8951 handlers from this
+  pState->spi_frequency = EPD_SPI_HZ;
+  int rc = bbep.setPanelSize(EPD_PANEL_WIDTH, EPD_PANEL_HEIGHT, BB_PANEL_FLAG_NONE, AUTHOR_VCOM_MV);
+  if (rc != BBEP_SUCCESS) {
+    Log_error("FastEPD setPanelSize failed (%d); not enough PSRAM?", rc);
+  }
+  if (!ready) {
+    Log_error("IT8951 never became ready (HRDY GPIO%d); the display is disabled. Its reset GPIO (18 or 48) "
+              "is unconfirmed and deliberately not driven",
+              EPD_BUSY_PIN);
+    author_display_unavailable(pState);
+    return;
+  }
+  pState->pfnIODeInit = author_io_deinit;
+  Log_info("IT8951 ready, panel %dx%d", bbep.width(), bbep.height());
+}
+#endif // BOARD_AUTHOR_CLOCK_AC02A
 // clang-format off
 // Slow X boards reach panel power good in up to ~54 s (60 s staging test, 11-29); the server can override it
 static const uint32_t POWER_GOOD_TIMEOUT_DEFAULT_MS = 60000;
@@ -248,6 +350,8 @@ void display_init(void) {
   bbep.initIT8951(EPD_MOSI_PIN, EPD_MISO_PIN, EPD_SCK_PIN, EPD_CS_PIN, EPD_BUSY_PIN, EPD_RST_PIN, EPD_EN_PIN,
                   EPD_VCC_EN);
   bbep.setPanelSize(BBEP_DISPLAY_ED103TC2);
+#elif defined(BOARD_AUTHOR_CLOCK_AC02A)
+  author_display_init();
 #else // normal parallel eink devices
 #ifdef BOARD_TRMNL_X // the other FastEPD boards pin a FastEPD without enableClockFix
   // The clock fix washed out some X screens (FastEPD cee828c), so the server turns it on per device
