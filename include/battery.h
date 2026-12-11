@@ -21,7 +21,7 @@ public:
   virtual float readVoltage(TRMNL_DEVICE *pDevice) = 0;
   virtual float readVoltage() = 0;
 };
-/// @brief Reads the battery through a 1:2 resistor divider on an ADC pin.
+/// @brief Reads the battery through a resistor divider on an ADC pin.
 class ADCBattery : public BaseBattery {
 public:
   float readVoltage(TRMNL_DEVICE *pDevice) override;

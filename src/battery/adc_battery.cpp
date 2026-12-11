@@ -56,7 +56,7 @@ float ADCBattery::readVoltage(TRMNL_DEVICE *pDevice) {
     if (pDevice->batt_en_pin != 0xff) {
       digitalWrite(pDevice->batt_en_pin, LOW);
     }
-    int32_t sensorValue = (adc / 8) * 2;
+    int32_t sensorValue = (adc / 8) * ADC_BATTERY_DIVIDER;
     Log.info("%s [%d]: Battery sensorValue = %d\r\n", __FILE__, __LINE__, (int)sensorValue);
     return (float)sensorValue / 1000.0f;
   } else if (pDevice->batt_type == BATT_BQ27220) { // BQ27220

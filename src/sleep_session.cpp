@@ -3,6 +3,7 @@
 #include <WiFi.h>
 #include <Wire.h>
 #include <app_logger.h>
+#include <author_crown_wheel.h>
 #include <bl.h>
 #include <board_config.h>
 #include <config.h>
@@ -125,6 +126,9 @@ static void enterSleep(bool keep_timer) {
 #else
   esp_sleep_enable_ext0_wakeup((gpio_num_t)pDevice->interrupt_pin, 0);
 #endif
+#if defined(BOARD_AUTHOR_CLOCK_AC02A)
+  author_wheel_arm_wakeup();
+#endif
 #else
 #error "Unsupported ESP32 target for GPIO wakeup configuration"
 #endif
@@ -192,6 +196,9 @@ void goToSleepButtonOnly(void) {
   esp_sleep_enable_ext0_wakeup((gpio_num_t)PIN_INTERRUPT, 0);
 #else
   esp_sleep_enable_ext0_wakeup((gpio_num_t)pDevice->interrupt_pin, 0);
+#endif
+#if defined(BOARD_AUTHOR_CLOCK_AC02A)
+  author_wheel_arm_wakeup();
 #endif
 #else
 #error "Unsupported ESP32 target for GPIO wakeup configuration"

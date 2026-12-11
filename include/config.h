@@ -145,6 +145,14 @@
 // BATT_NONE = use fake voltage
 enum { BATT_NONE = 0, BATT_ADC, BATT_BQ27220, BATT_BQ27427, BATT_AXP2101, BATT_BQ27426 };
 
+#ifndef ADC_BATTERY_DIVIDER
+#if defined(BOARD_AUTHOR_CLOCK_AC02A)
+#define ADC_BATTERY_DIVIDER 3 // estimated from GPIO5 readings on USB and battery power
+#else
+#define ADC_BATTERY_DIVIDER 2
+#endif
+#endif
+
 #ifdef PARALLEL_EPD
 // TRMNL Device structure (slightly different for parallel eink panels)
 typedef struct tag_trmnl_device {
@@ -240,7 +248,7 @@ enum {
 #define AUTHOR_VCOM_MV    -1770 // per-panel calibration; the stock firmware stores 177 (-1.77 V)
 #endif
 // Crown: press is the TRMNL button (pull-up, active low, RTC GPIO so it can wake from deep sleep).
-// Rotation (PCNT quadrature on GPIO1/GPIO2) is not used yet.
+// Rotation wakes from deep sleep too: GPIO1 changing first is clockwise (next), GPIO2 first counter-clockwise.
 #define CROWN_PRESS_PIN   3
 #define CROWN_ENC_A_PIN   1
 #define CROWN_ENC_B_PIN   2

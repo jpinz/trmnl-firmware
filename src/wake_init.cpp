@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <ArduinoLog.h>
 #include <WifiCaptive.h>
+#include <author_crown_wheel.h>
 #include <battery.h>
 #include <board_config.h>
 #include <button.h>
@@ -110,11 +111,18 @@ void openPreferences(void) {
 #ifndef BOARD_TRMNL_X
 void startBoardHardware(const WakeContext &wake, uint32_t init_time) {
   bool double_click = false;
-  if (wake.gpio) {
+#if defined(BOARD_AUTHOR_CLOCK_AC02A)
+  const bool wheel_wake = author_wheel_handle_wake(wake.reason);
+#else
+  const bool wheel_wake = false;
+#endif
+  if (wake.gpio && !wheel_wake) {
     Log_info("GPIO wakeup detected (%d)", wake.reason);
     ButtonPressResult button = read_button_presses();
     wait_for_serial();
     double_click = button_wake_act(button);
+  } else if (wheel_wake) {
+    wait_for_serial();
   } else {
     wait_for_serial();
     Log_info("Non-GPIO wakeup (%d) -> didn't read buttons", wake.reason);
