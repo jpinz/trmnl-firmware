@@ -128,6 +128,7 @@ static void enterSleep(bool keep_timer) {
 #endif
 #if defined(BOARD_AUTHOR_CLOCK_AC02A)
   author_wheel_arm_wakeup();
+  display_hold_power_off_for_sleep();
 #endif
 #else
 #error "Unsupported ESP32 target for GPIO wakeup configuration"
@@ -199,6 +200,7 @@ void goToSleepButtonOnly(void) {
 #endif
 #if defined(BOARD_AUTHOR_CLOCK_AC02A)
   author_wheel_arm_wakeup();
+  display_hold_power_off_for_sleep();
 #endif
 #else
 #error "Unsupported ESP32 target for GPIO wakeup configuration"

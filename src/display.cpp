@@ -36,6 +36,7 @@ BBEPAPER bbep;
 
 #ifdef BOARD_AUTHOR_CLOCK_AC02A
 #include <SPI.h>
+#include <driver/gpio.h>
 #include <trmnl_log.h>
 // FastEPD's IT8951 helpers (FastEPD.inl); they have external linkage but no header declaration
 void it8951WaitForReady(FASTEPDSTATE *pState);
@@ -57,9 +58,12 @@ static bool author_rails_on = false;
 // together and pulses a reset pin, and this board's reset GPIO is unconfirmed.
 static void author_power_up(void) {
   if (author_rails_on) return; // never toggle rails that are already up
+  // Deep sleep leaves both enables held low (display_hold_power_off_for_sleep); release each just before driving it
+  gpio_hold_dis((gpio_num_t)EPD_PWR_EN_PIN);
   pinMode(EPD_PWR_EN_PIN, OUTPUT);
   digitalWrite(EPD_PWR_EN_PIN, HIGH);
   delay(20);
+  gpio_hold_dis((gpio_num_t)EPD_ITE_EN_PIN);
   pinMode(EPD_ITE_EN_PIN, OUTPUT);
   digitalWrite(EPD_ITE_EN_PIN, HIGH);
   delay(100);
@@ -71,6 +75,20 @@ static void author_power_down(void) {
   digitalWrite(EPD_ITE_EN_PIN, LOW);
   digitalWrite(EPD_PWR_EN_PIN, LOW);
   author_rails_on = false;
+}
+
+// GPIO41 and GPIO45 aren't RTC pads, so deep sleep would release them and could leave the display
+// rails powered. Drive them off in the power-down order and hold them there until the next power-up.
+// Low is also GPIO45's default strapping value.
+void display_hold_power_off_for_sleep(void) {
+  pinMode(EPD_ITE_EN_PIN, OUTPUT);
+  digitalWrite(EPD_ITE_EN_PIN, LOW);
+  pinMode(EPD_PWR_EN_PIN, OUTPUT);
+  digitalWrite(EPD_PWR_EN_PIN, LOW);
+  author_rails_on = false;
+  gpio_hold_en((gpio_num_t)EPD_ITE_EN_PIN);
+  gpio_hold_en((gpio_num_t)EPD_PWR_EN_PIN);
+  gpio_deep_sleep_hold_en();
 }
 
 static void author_io_deinit(void *pBBEP) {

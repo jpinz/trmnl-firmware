@@ -63,6 +63,13 @@ void display_init(void);
 void display_set_power_good_timeout_ms(uint32_t ms);
 #endif
 
+#ifdef BOARD_AUTHOR_CLOCK_AC02A
+/**
+ * @brief Drives the display power enables off and holds them through deep sleep
+ */
+void display_hold_power_off_for_sleep(void);
+#endif
+
 /**
  * @brief Function to reset the display
  * @param none
